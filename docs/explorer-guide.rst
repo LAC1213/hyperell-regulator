@@ -57,12 +57,19 @@ wild graphs are labelled **Graph not implemented** in the selector and
 panel. Computations exceeding the export budget are labelled separately
 as **Graph computation unavailable**. Neither case displays a guessed graph.
 
-Enter rational charges :math:`f_Z` in the component table and select
-**Solve** to solve :math:`Lu+f=0`. Calculations use exact fractions
-and fix :math:`u_{Z_0}=0`. A solution exists precisely when the total
-charge is zero. **Use divisor charge** supplies :math:`f=\sum_P a_PZ_P`.
-It is enabled only when
-all required point specializations are known.
+The **Divisor on the packet** table has one input per point :math:`P` of
+the torsion packet. Entering rational coefficients :math:`a_P` amounts to
+choosing a divisor :math:`D=\sum_P a_P P`, which must have degree zero.
+**Use divisor** fills in the coefficients of the selected :math:`D_i` and
+**Zero divisor** clears them. The column :math:`Z_P` shows the component to
+which :math:`P` specializes, or "?" when it is unresolved. The
+obstruction is computed only when all points with nonzero coefficient
+have known specializations.
+
+**Compute** forms the charge :math:`f=\sum_P a_PZ_P` and solves
+:math:`Lu+f=0`. The **Charge and potential** table lists :math:`g(Z)`,
+:math:`f_Z` and :math:`u_Z` for each component. Calculations use exact
+fractions and fix :math:`u_{Z_0}=0`.
 
 **Local obstruction** displays the tuple from the paper.
 
@@ -77,7 +84,16 @@ tests membership in :math:`\mathbb Q\operatorname{ob}_{\mathfrak p}(\mathbf1)`;
 vanishing of the raw tuple is sufficient but is not required. This
 membership is independent of adding a constant to the potential. It is
 a local condition for the entered charge, not a global integrality
-certificate. Select a graph vertex to focus its charge input.
+certificate. Select a graph vertex to focus the coefficient of a point
+specializing to it.
+
+The panel displays the Tate obstruction
+:math:`\operatorname{ob}_{\mathfrak p}(\bar{\mathcal C})=\operatorname{ob}_{\mathfrak p}(\mathbf1)
+=\bigl(Q_{\mathbf 1},(1)_{g(Z)\geq 1}\bigr)` of the whole special fibre
+and, when :math:`\operatorname{ob}_{\mathfrak p}(u)=\lambda\,
+\operatorname{ob}_{\mathfrak p}(\bar{\mathcal C})`, the multiple
+:math:`\lambda\in\mathbb Q`. Adding a constant :math:`c` to the potential
+changes :math:`\lambda` by :math:`c`.
 
 Regulator cut and matrix
 ------------------------
