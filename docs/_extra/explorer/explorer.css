@@ -207,14 +207,21 @@ pre { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow
 #fibre-unresolved ul { margin: 4px 0 0; padding-inline-start: 20px; }
 #fibre-unresolved { overflow-x: auto; }
 .fibre-charge-editor { border-inline-start: 1px solid var(--line); padding-inline-start: 20px; }
+.fibre-layout { align-items: start; row-gap: 28px; }
+.fibre-potential-panel h3 { margin-top: 0; }
+.fibre-solution > h3 { margin-top: 0; }
+.fibre-solution > .equation-scroll { overflow-y: hidden; padding-block: 2px; }
 .fibre-charge-editor input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #c8d0c5; border-radius: 4px; padding: 7px 9px; }
 .fibre-charge-scroll { max-height: 280px; overflow: auto; margin: 12px 0; }
 .fibre-charge-scroll th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .fibre-charge-scroll td, .fibre-charge-scroll th { padding: 7px 10px; }
 .fibre-charge-editor input { width: 100px; font-size: 14px; }
 .fibre-charge-editor input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fibre-point-coords { max-width: 220px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; font-weight: normal; }
+.fibre-charge-editor h3 + .caption { margin-top: 2px; }
+.fibre-charge-editor .fibre-buttons + .hint { margin-top: 18px; }
 .fibre-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.fibre-solution { max-width: 820px; margin: 22px auto 0; padding: 16px clamp(12px, 3vw, 24px); border: 1px solid var(--line); border-radius: 6px; text-align: start; }
+.fibre-solution { margin: 0; padding: 16px clamp(12px, 3vw, 24px); border: 1px solid var(--line); border-radius: 6px; text-align: start; }
 .fibre-solution > p { margin: 6px 0 0; }
 .fibre-solution > .equation-scroll { text-align: center; }
 .fibre-solution > .fibre-verdict { margin-top: 14px; font-weight: 600; color: #267f71; }
