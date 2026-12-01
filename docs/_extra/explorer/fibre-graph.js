@@ -79,17 +79,25 @@ window.FibreGraphPanel = (() => {
     return true;
   }
   let curve=null, collection=null, record=null, graph=null, selected="", currentPrime=0, request=0, result=null;
-  let markedPoints=[], diagramWidth=0;
+  let diagramWidth=0, coefficients=new Map();
   const cache=new Map();
   function message(text,error=false) { $("fibre-status").textContent=text; $("fibre-status").classList.toggle("error",error); }
-  function support() { return (collection?.support||[]).filter(p=>!Q.from(p.coefficients[selected]||0).zero); }
+  function points() { return collection?.support||[]; }
+  function fillFromDivisor() {
+    coefficients=new Map(points().map(point=>[point.id,Q.from(point.coefficients?.[selected]||0).toString()]));
+  }
   function unavailableGraph(entry) {
     const reason=entry?.reason||entry?.places?.map(x=>x.reason).filter(Boolean).join("; ")||"The exact local model is not available.";
     return {reason, label:/time budget|timeout|exceeded/i.test(reason)?"Graph computation unavailable":"Graph not implemented"};
   }
+  function updateDivisorButton() {
+    const name=$("fibre-divisor-name");
+    if (name) tex(name,selected?CurveGeometry.divisorLabel(collection,selected).replace(/^D(\d+)$/,"D_{$1}"):"D");
+  }
   function setDivisor(id) {
-    selected=id;
-    if (graph) { renderSupport(); useDivisor(); }
+    selected=id; updateDivisorButton();
+    fillFromDivisor();
+    if (graph) { renderPoints(); solveInputs(); }
   }
   async function setCurve(next, data) {
     const token=++request;
@@ -102,7 +110,7 @@ window.FibreGraphPanel = (() => {
       option.value=id; option.textContent=CurveGeometry.divisorLabel(collection,id);
       $("fibre-divisor").append(option);
     }
-    selected=$("fibre-divisor").value;
+    selected=$("fibre-divisor").value; updateDivisorButton(); fillFromDivisor();
     if (!curve?.label || !collection) { message("Special-fibre data are available for catalog curves."); return; }
     message("Loading the marked special fibres…");
     try {
@@ -163,127 +171,157 @@ window.FibreGraphPanel = (() => {
     $("fibre-workspace").hidden=false; $("fibre-solution").hidden=true;
     message("");
     const rows=$("fibre-charges"); rows.replaceChildren();
-    graph.genera.forEach((_,i)=>{
+    graph.genera.forEach((g,i)=>{
       const row=document.createElement("tr");
       const component=cell(row,"","th"); component.scope="row"; tex(component,"Z_{"+i+"}");
-      const input=document.createElement("input"); input.type="text"; input.inputMode="text"; input.value="0"; input.dataset.vertex=i;
-      input.setAttribute("aria-label","Charge on component Z"+i); cell(row,"").append(input);
+      cell(row,String(g));
+      cell(row,"—").className="fibre-charge";
       cell(row,"—").className="fibre-potential"; rows.append(row);
     });
-    renderSupport(); useDivisor();
+    renderPoints(); solveInputs();
     if (document.fonts?.status==="loading") {
       document.fonts.ready.then(()=>{if (graph===next) drawGraph();});
     }
   }
-  function renderSupport() {
-    const specializations=new Map(graph.specializations.map(mark=>[mark.point_id,mark]));
-    markedPoints=support().map(point=>{
-      const mark=specializations.get(point.id), coefficient=Q.from(point.coefficients[selected]);
-      const multiple=coefficient.toString();
-      const prefix=multiple==="1"?"":multiple==="-1"?"-":coefficient.tex()+"\\,";
-      return {id:point.id, mark, coefficient, formula:prefix+CurveGeometry.pointTex(point)};
-    });
-    const unresolved=markedPoints.filter(({mark})=>mark?.status!=="known");
-    $("fibre-divisor-charge").disabled=unresolved.length>0;
+  function marksOf(model) { return new Map(model.specializations.map(mark=>[mark.point_id,mark])); }
+  function renderPoints() {
+    const rows=$("fibre-points"); rows.replaceChildren();
+    const marks=marksOf(graph);
+    for (const point of points()) {
+      const row=document.createElement("tr"); row.dataset.point=point.id;
+      const name=cell(row,"","th"); name.scope="row";
+      const coords=document.createElement("div"); coords.className="fibre-point-coords"; tex(coords,CurveGeometry.pointTex(point));
+      name.append(coords);
+      const input=document.createElement("input"); input.type="text"; input.inputMode="text";
+      input.value=coefficients.get(point.id)??"0"; input.dataset.point=point.id;
+      input.setAttribute("aria-label","Coefficient of "+point.id);
+      input.addEventListener("input",()=>coefficients.set(point.id,input.value));
+      cell(row,"").append(input);
+      const where=cell(row,""), mark=marks.get(point.id);
+      if (mark?.status==="known") tex(where,"Z_{"+mark.components[0]+"}");
+      else where.textContent="?";
+      rows.append(row);
+    }
+  }
+  function renderUnresolved(values) {
+    const marks=marksOf(graph);
+    const unresolved=points().filter(point=>values.get(point.id)&&!values.get(point.id).zero && marks.get(point.id)?.status!=="known");
     const note=$("fibre-unresolved");
     note.replaceChildren();
     note.hidden=!unresolved.length;
     if (unresolved.length) {
       const items=document.createElement("ul");
-      for (const {mark,formula} of unresolved) {
-        const item=document.createElement("li"), point=document.createElement("span");
-        tex(point,formula);
-        item.append(point);
+      for (const point of unresolved) {
+        const item=document.createElement("li"), label=document.createElement("span"), mark=marks.get(point.id);
+        tex(label,CurveGeometry.pointTex(point));
+        item.append(label);
         if(mark?.components?.length) item.append(" · possible components "+mark.components.map(i=>"Z"+i).join(", "));
         items.append(item);
       }
-      note.append("Specialization unresolved for these points. You can enter a custom charge.",items);
+      note.append("Specialization unresolved for these points, so the local obstruction cannot be computed at this place.",items);
     }
   }
-  function divisorCharges(model) {
-    if (model.status!=="available") return null;
-    const specializations=new Map(model.specializations.map(mark=>[mark.point_id,mark]));
-    const charges=model.genera.map(zero);
-    for (const {id,coefficient} of markedPoints) {
-      const mark=specializations.get(id);
+  function readCoefficients() {
+    const values=new Map();
+    for (const point of points()) {
+      try { values.set(point.id,Q.from(coefficients.get(point.id)??"0")); }
+      catch(error) { throw Error(point.id+": "+error.message); }
+    }
+    const degree=[...values.values()].reduce((a,b)=>a.add(b),zero());
+    if (!degree.zero) throw Error("D must have degree zero (currently deg D = "+degree+").");
+    return values;
+  }
+  // Charges of D on a place, or null when a point with nonzero coefficient has an unresolved specialization.
+  function placeCharges(model, values) {
+    const marks=marksOf(model), charges=model.genera.map(zero);
+    for (const point of points()) {
+      const a=values.get(point.id);
+      if (!a || a.zero) continue;
+      const mark=marks.get(point.id);
       if (mark?.status!=="known") return null;
-      const vertex=mark.components[0];
-      charges[vertex]=charges[vertex].add(coefficient);
+      charges[mark.components[0]]=charges[mark.components[0]].add(a);
     }
     return charges;
-  }
-  function useDivisor() {
-    if (!graph) return;
-    const charges=divisorCharges(graph);
-    if (!charges) {
-      result=null; $("fibre-solution").hidden=true; $("fibre-error").textContent="";
-      $("fibre-charges").querySelectorAll("input").forEach(input=>input.value="0");
-      $("fibre-charges").querySelectorAll(".fibre-potential").forEach(cell=>cell.textContent="—");
-      drawGraph(); return;
-    }
-    [...$("fibre-charges").querySelectorAll("input")].forEach((input,i)=>input.value=charges[i].toString());
-    solveInputs();
   }
   function solveCharges(model, charges) {
     // The editor displays f in Lu + f = 0. The solver takes the right-hand side.
     return solve(model,charges.map(charge=>zero().sub(charge)));
   }
-  function renderVerdict(charges) {
+  function renderVerdict(values) {
     const verdict=$("fibre-verdict");
     verdict.classList.toggle("nonzero",!result.inTateSpan);
     if (!result.inTateSpan) {
-      verdict.textContent="The obstruction does not lie in the diagonal Tate line.";
+      tex($("fibre-multiple"),"\\text{ob}_{\\mathfrak{p}}(u)\\notin\\mathbb Q\\,\\text{ob}_{\\mathfrak{p}}(\\bar{\\mathcal C})");
+      verdict.textContent="The obstruction is not a rational multiple of the Tate obstruction at this place, so the criterion does not prove integrality.";
       return;
     }
-    const membership="The obstruction lies in the diagonal Tate line";
-    const divisor=divisorCharges(graph);
-    if (!divisor?.every((charge,i)=>charge.sub(charges[i]).zero)) {
-      verdict.textContent=membership+" for this charge.";
-      return;
-    }
+    tex($("fibre-multiple"),"\\text{ob}_{\\mathfrak{p}}(u)=\\lambda\\,\\text{ob}_{\\mathfrak{p}}(\\bar{\\mathcal C}),\\qquad \\lambda="+result.multiple.tex()+".");
     const fibre=record.fibres.find(entry=>entry.prime===currentPrime);
+    let undetermined=false;
     const passesAtPrime=fibre.places.every(place=>{
       if (place===graph) return true;
-      const localCharges=divisorCharges(place);
-      return localCharges && solveCharges(place,localCharges).inTateSpan;
+      if (place.status!=="available") { undetermined=true; return false; }
+      const charges=placeCharges(place,values);
+      if (!charges) { undetermined=true; return false; }
+      return solveCharges(place,charges).inTateSpan;
     });
-    const prime=document.createElement("span");
-    prime.className="fibre-verdict-prime";
-    const value=document.createElement("span");
-    tex(value,"p="+currentPrime);
-    prime.append(value,".");
-    verdict.textContent=membership+(passesAtPrime
-      ? ", and hence the class is integral at "
-      : " at the selected place above ");
-    verdict.append(prime);
+    const atP=()=>{ const span=document.createElement("span"); span.className="fibre-verdict-prime"; tex(span,"p="+currentPrime); return span; };
+    const several=fibre.places.length>1;
+    const membership="The obstruction is a rational multiple of the Tate obstruction";
+    verdict.replaceChildren();
+    if (passesAtPrime) verdict.append(membership+(several?" at every place above ":""),...(several?[atP()]:[]),", and hence the class of D is integral at ",atP(),".");
+    else if (undetermined) verdict.append(membership+" at the selected place; the other places above ",atP()," could not be checked.");
+    else verdict.append(membership+" at the selected place, but not at every place above ",atP(),".");
   }
   function solveInputs() {
     if(!graph) return;
     try {
-      const charges=[...$("fibre-charges").querySelectorAll("input")].map(input=>Q.from(input.value));
+      const values=readCoefficients();
+      renderUnresolved(values);
+      const charges=placeCharges(graph,values);
+      if (!charges) {
+        result=null; $("fibre-error").textContent=""; $("fibre-solution").hidden=true;
+        $("fibre-charges").querySelectorAll(".fibre-charge,.fibre-potential").forEach(c=>c.textContent="—");
+        drawGraph(); return;
+      }
       result=solveCharges(graph,charges);
       $("fibre-error").textContent=""; $("fibre-solution").hidden=false;
-      [...$("fibre-charges").querySelectorAll(".fibre-potential")].forEach((cell,i)=>tex(cell,result.u[i].tex()));
+      [...$("fibre-charges").querySelectorAll(".fibre-charge")].forEach((c,i)=>tex(c,charges[i].tex()));
+      [...$("fibre-charges").querySelectorAll(".fibre-potential")].forEach((c,i)=>tex(c,result.u[i].tex()));
       tex($("fibre-cycle-form"),"Q_u="+matrix(result.form)+",");
       tex($("fibre-positive"),"(u_Z)_{g(Z)\\geq 1}="+vector(result.positive.map(x=>x.value))+".");
-      renderVerdict(charges);
+      tex($("fibre-tate-form"),"Q_{\\mathbb 1}="+matrix(result.constantForm)+",");
+      tex($("fibre-tate-positive"),"(1)_{g(Z)\\geq 1}="+vector(result.positive.map(()=>1))+".");
+      renderVerdict(values);
       drawGraph();
     } catch(error) {
       result=null; $("fibre-error").textContent=error.message; $("fibre-solution").hidden=true;
-      $("fibre-charges").querySelectorAll(".fibre-potential").forEach(cell=>cell.textContent="—"); drawGraph();
+      $("fibre-charges").querySelectorAll(".fibre-charge,.fibre-potential").forEach(c=>c.textContent="—"); drawGraph();
     }
   }
   function drawGraph() {
     const host=$("fibre-plot");
     diagramWidth=host.clientWidth;
-    const marks=graph.genera.map(()=>[]);
-    for (const {mark,formula} of markedPoints) {
-      if (mark?.status==="known") marks[mark.components[0]].push(formula);
+    const marks=graph.genera.map(()=>[]), specializations=marksOf(graph);
+    for (const point of points()) {
+      let coefficient; try { coefficient=Q.from(coefficients.get(point.id)??"0"); } catch { continue; }
+      const mark=specializations.get(point.id);
+      if (coefficient.zero || mark?.status!=="known") continue;
+      const multiple=coefficient.toString();
+      const prefix=multiple==="1"?"":multiple==="-1"?"-":coefficient.tex()+"\\,";
+      marks[mark.components[0]].push(prefix+CurveGeometry.pointTex(point));
     }
-    const inputs=[...$("fibre-charges").querySelectorAll("input")];
+    const charges=result?result.f.map(x=>zero().sub(x).toString()):graph.genera.map(()=>"—");
     FibreDiagram.render(host,graph,{
-      marks, charges:inputs.map(input=>input.value), potentials:result?.u, tex,
-      onSelect:index=>inputs[index].focus()
+      marks, charges, potentials:result?.u, tex,
+      onSelect:index=>{
+        const ids=points().filter(point=>{
+          const mark=specializations.get(point.id);
+          return mark?.status==="known" && mark.components[0]===index;
+        }).map(p=>p.id);
+        const input=$("fibre-points").querySelector('input[data-point="'+(ids[0]||"")+'"]');
+        if (input) { input.scrollIntoView({block:"nearest"}); input.focus(); }
+      }
     });
   }
   function init() {
@@ -298,8 +336,11 @@ window.FibreGraphPanel = (() => {
     $("fibre-place").addEventListener("change",showPlace);
     $("fibre-divisor").addEventListener("change",()=>setDivisor($("fibre-divisor").value));
     $("fibre-solve").addEventListener("submit",event=>{event.preventDefault();solveInputs();});
-    $("fibre-divisor-charge").addEventListener("click",useDivisor);
-    $("fibre-zero-charge").addEventListener("click",()=>{$("fibre-charges").querySelectorAll("input").forEach(input=>input.value="0");solveInputs();});
+    $("fibre-divisor-charge").addEventListener("click",()=>setDivisor($("fibre-divisor").value));
+    $("fibre-zero-charge").addEventListener("click",()=>{
+      coefficients=new Map(points().map(point=>[point.id,"0"]));
+      $("fibre-points").querySelectorAll("input").forEach(input=>input.value="0"); solveInputs();
+    });
   }
   return {init,setCurve,math:{Q,solve,obstruction,isPrime}};
 })();

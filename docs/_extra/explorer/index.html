@@ -69,24 +69,34 @@
             <div>
               <h3 id="fibre-graph-title">Dual graph of special fibre</h3>
               <div id="fibre-plot" class="fibre-plot" role="group" aria-labelledby="fibre-graph-title"></div>
-              <p class="caption">Select a component to edit its charge. Blue means negative potential and orange means positive.</p>
+              <p class="caption">Select a component to jump to the points of the packet that specialize to it. Blue means negative potential and orange means positive.</p>
               <div id="fibre-unresolved" class="hint" hidden></div>
             </div>
             <form id="fibre-solve" class="fibre-charge-editor">
-              <h3>Charge and potential</h3>
-              <p class="caption">Solve <span data-tex="Lu+f=0">Lu + f = 0</span> for <span data-tex="f=\sum_P a_P Z_P">f = Σ aₚZₚ</span> given by the divisor <span data-tex="D_i">Dᵢ</span>, or enter your own charge.</p>
-              <div class="fibre-charge-scroll"><table><thead><tr><th scope="col">Component</th><th scope="col"><span data-tex="f_Z">fZ</span></th><th scope="col"><span data-tex="u_Z">uZ</span></th></tr></thead><tbody id="fibre-charges"></tbody></table></div>
-              <div class="fibre-buttons"><button type="submit">Solve</button><button type="button" id="fibre-divisor-charge">Use divisor charge</button><button type="button" id="fibre-zero-charge">Zero charge</button></div>
+              <h3>Divisor on the packet</h3>
+              <p class="caption">Enter the coefficients <span data-tex="a_P">aₚ</span> of a degree-zero divisor <span data-tex="D=\sum_P a_P P">D = Σ aₚP</span> supported on the torsion packet. Its charge is <span data-tex="f=\sum_P a_P Z_P">f = Σ aₚZₚ</span>, where <span data-tex="Z_P">Zₚ</span> is the component to which <span data-tex="P">P</span> specializes.</p>
+              <div class="fibre-charge-scroll"><table><thead><tr><th scope="col">Point <span data-tex="P">P</span></th><th scope="col"><span data-tex="a_P">aₚ</span></th><th scope="col"><span data-tex="Z_P">Zₚ</span></th></tr></thead><tbody id="fibre-points"></tbody></table></div>
+              <div class="fibre-buttons"><button type="submit">Compute</button><button type="button" id="fibre-divisor-charge">Use divisor <span id="fibre-divisor-name">D</span></button><button type="button" id="fibre-zero-charge">Zero divisor</button></div>
               <p id="fibre-error" class="hint error" role="alert"></p>
             </form>
+            <div class="fibre-potential-panel">
+              <h3>Charge and potential</h3>
+              <p class="caption">Solution of <span data-tex="Lu+f=0">Lu + f = 0</span>, normalised by <span data-tex="u_{Z_0}=0">u(Z₀) = 0</span>.</p>
+              <div class="fibre-charge-scroll"><table><thead><tr><th scope="col">Component</th><th scope="col"><span data-tex="g(Z)">g(Z)</span></th><th scope="col"><span data-tex="f_Z">fZ</span></th><th scope="col"><span data-tex="u_Z">uZ</span></th></tr></thead><tbody id="fibre-charges"></tbody></table></div>
+            </div>
+            <section id="fibre-solution" class="fibre-solution" aria-labelledby="fibre-solution-title" hidden>
+              <h3 id="fibre-solution-title">Local obstruction</h3>
+              <p>The obstruction is <span data-tex="\text{ob}_{\mathfrak{p}}(u) := \bigl(Q_u,(u_Z)_{g(Z)\geq 1}\bigr)">ob𝔭(u) := (Qᵤ, (uZ)g(Z) ≥ 1)</span>, where:</p>
+              <div class="equation-scroll" id="fibre-cycle-form"></div>
+              <div class="equation-scroll" id="fibre-positive"></div>
+              <p>For the whole special fibre <span data-tex="\bar{\mathcal C}=\sum_Z Z">C̄ = Σ Z</span> (the potential <span data-tex="u\equiv 1">u ≡ 1</span>), the Tate obstruction is <span data-tex="\text{ob}_{\mathfrak{p}}(\bar{\mathcal C}) = \bigl(Q_{\mathbb 1},(1)_{g(Z)\geq 1}\bigr)">ob𝔭(C̄)</span>, where:</p>
+              <div class="equation-scroll" id="fibre-tate-form"></div>
+              <div class="equation-scroll" id="fibre-tate-positive"></div>
+              <p class="caption">Shifting <span data-tex="u">u</span> by a constant <span data-tex="c">c</span> adds <span data-tex="c\,\text{ob}_{\mathfrak{p}}(\bar{\mathcal C})">c·ob𝔭(C̄)</span>, so whether <span data-tex="\text{ob}_{\mathfrak{p}}(u)\in\mathbb Q\,\text{ob}_{\mathfrak{p}}(\bar{\mathcal C})">ob𝔭(u) ∈ ℚ·ob𝔭(C̄)</span> does not depend on the normalisation, but the multiple <span data-tex="\lambda">λ</span> does.</p>
+              <div class="equation-scroll" id="fibre-multiple"></div>
+              <p id="fibre-verdict" class="fibre-verdict" role="status"></p>
+            </section>
           </div>
-          <section id="fibre-solution" class="fibre-solution" aria-labelledby="fibre-solution-title" hidden>
-            <h3 id="fibre-solution-title">Local obstruction</h3>
-            <p>The obstruction is <span data-tex="\text{ob}_{\mathfrak{p}}(u) := \bigl(Q_u,(u_Z)_{g(Z)\geq 1}\bigr)">ob𝔭(u) := (Qᵤ, (uZ)g(Z) ≥ 1)</span>, where:</p>
-            <div class="equation-scroll" id="fibre-cycle-form"></div>
-            <div class="equation-scroll" id="fibre-positive"></div>
-            <p id="fibre-verdict" class="fibre-verdict" role="status"></p>
-          </section>
         </div>
       </section>
       <section class="panel regulator-panel" id="regulator-panel" aria-labelledby="regulator-title">
