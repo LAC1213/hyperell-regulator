@@ -15,6 +15,7 @@ periods. All quantities can be computed to arbitrary precision.
 
 - [Interactive explorer](https://lac1213.github.io/hyperell-regulator/explorer/)
 - [Documentation](https://lac1213.github.io/hyperell-regulator/)
+- [Paper](https://arxiv.org/abs/2612.03407)
 
 ## Installation
 
